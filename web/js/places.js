@@ -89,9 +89,12 @@ export const atSide = (places, box, wide, width) => places.filter(({ x, w }) => 
     return Math.max(PAGE_EDGE - left, right - (wide - PAGE_EDGE)) > (right - left) / 3;
 });
 
+/** Whether `x` lies where a finger belongs to the window: its sides, where the browser goes back and forth. */
+export const atWindowSide = (x, wide) => x < PAGE_EDGE || x > wide - PAGE_EDGE;
+
 /** Whether a finger that lands at `x` in the window, `at` on the screen, moves the page whatever the screen drags there. */
 export function atPageEdge(places, box, wide, width, x, at) {
-    if (x >= PAGE_EDGE && x <= wide - PAGE_EDGE) return false;
+    if (!atWindowSide(x, wide)) return false;
     return !atSide(places.filter(({ drag }) => drag), box, wide, width).some((place) => at[0] >= place.x && at[0] < place.x + place.w && at[1] >= place.y && at[1] < place.y + place.h);
 }
 
