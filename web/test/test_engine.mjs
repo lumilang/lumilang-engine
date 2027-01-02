@@ -242,7 +242,7 @@ check(threw.join() === "design,design" && keep.screen.status === "ready", `a sta
 screens[1].state = { temp: 30 }; keep.screen.patch({ temp: 30 }, { replace: true });
 await allEqual("and it still takes its own patches", [1]);
 
-// the next version of a design goes on from the one on the screen: its values, its clock, the finger on it; a refused one leaves it working
+// the next version of a design goes on from the one on the screen with its values; a press that began on the last one says nothing; a refused one leaves the screen working
 {
     const version = (extra) => ({ lumilang: 1, id: "draft", root: { type: "col", width: "fill", height: "fill", children: [
         { type: "button", id: "key", width: "fill", height: 60, text: "{name}", on: { tap: { emit: "key.tap" } } }, { type: "label", text: "{count}" }, ...extra] } });
@@ -260,6 +260,10 @@ await allEqual("and it still takes its own patches", [1]);
         await new Promise((r) => setTimeout(r, 200));
         await screen.show({ ...options, document: two, state: { name: "b" } });
         screen.touch(60, 30, "up");
+        await new Promise((r) => setTimeout(r, 300));
+        const across = heard.length;
+        screen.touch(60, 30, "down");
+        screen.touch(60, 30, "up");
         await until("the tap", () => heard.length, 2000).catch(() => {});
         drawn.push(await is({ name: "b", count: 2 }, two));
         const refused = await screen.show({ ...options, document: wrong, state: { count: 5 } }).then(() => "drawn", (error) => error.code);
@@ -269,8 +273,8 @@ await allEqual("and it still takes its own patches", [1]);
         const replaced = screen.show({ ...options, document: wrong }).catch((error) => error.code);
         await screen.show({ ...options, document: one });
         drawn.push(await replaced === "replaced" && await is({ name: "b", count: 6 }, one));
-        check(drawn.every(Boolean) && heard.join() === "key.tap" && refused === "design" && errors.join() === "design" && screen.status === "ready",
-            `${place}: the next version goes on with values and finger, and a refused one leaves the last: pictures ${drawn}, said ${heard}, refused with ${refused}, errors ${errors}, ${screen.status}`);
+        check(drawn.every(Boolean) && across === 0 && heard.join() === "key.tap" && refused === "design" && errors.join() === "design" && screen.status === "ready",
+            `${place}: the next version goes on with the values, the next tap counts, and a refused one leaves the last: pictures ${drawn}, said ${heard}, refused with ${refused}, errors ${errors}, ${screen.status}`);
         screen.close();
     }
 }

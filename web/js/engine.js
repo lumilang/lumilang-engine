@@ -292,7 +292,7 @@ export class Screen {
 
     /** Shows a design. `document`: text, an object or bytes. Options: state (object or JSON text), theme, size ("480x320", panel pixels), shape ("rect"|"round"), dpi (96),
      * clock (feed g.time.*), engine ("shared"|"own"), grow (the next version of the design on the screen, as while somebody writes it: laid over it on the
-     * same clock, under the same finger and values, and if it is refused the screen goes on as it was). Resolves with {ms} when its first picture is drawn; rejects with the error the same moment `error` is emitted,
+     * same clock with its values; a press begun on the last version says nothing; refused, the screen goes on as it was). Resolves with {ms} when its first picture is drawn; rejects with the error the same moment `error` is emitted,
      * and with code `replaced` or `closed`, which are no `error` event, when another show() or close() comes first. */
     show({ document, state = null, theme, size = "480x320", shape = "rect", dpi = 96, clock = false, engine: place = "shared", grow = false } = {}) {
         if (this.closed) return Promise.reject(new Error("the screen is closed"));

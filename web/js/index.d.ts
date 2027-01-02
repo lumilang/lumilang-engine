@@ -36,8 +36,8 @@ export interface ShowOptions {
     clock?: boolean;
     /** `"own"`: an instance of its own instead of a place in the shared one. */
     engine?: "shared" | "own";
-    /** The next version of the design on the screen, as while somebody writes it: it is laid over the one there on the same clock, under the same finger;
-     * `state` is merged. Refused, the promise rejects and the screen goes on as it was. Of another size, shape, dpi or theme, or before the first picture, it is a new design. */
+    /** The next version of the design on the screen, as while somebody writes it: it is laid over the one there on the same clock;
+     * `state` is merged, and a press begun on the last version says nothing. Refused, the promise rejects and the screen goes on as it was. Of another size, shape, dpi or theme, or before the first picture, it is a new design. */
     grow?: boolean;
 }
 
