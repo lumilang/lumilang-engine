@@ -149,8 +149,8 @@ Eight screens in one engine take 14.37 MiB less wasm memory than eight instances
 the median, which is less than the runs differ among themselves. What the browser keeps for each canvas is not in these figures.
 
 What a page downloads, each file compressed by itself (node zlib; gzip level 9, brotli quality 11): `render.wasm` 1,967,375 B raw, 648,653 B gzip,
-528,314 B brotli; the nine scripts of the element and the interface 97,020 B raw, 33,344 B gzip, 29,050 B brotli, of which `places.js`, whose
-stroke and press it is, 16,394 B, 6,158 B and 5,452 B; `render-1x.wasm` (only with `density: 1`)
+528,314 B brotli; the nine scripts of the element and the interface 98,985 B raw, 34,022 B gzip, 29,655 B brotli, of which `places.js`, whose
+stroke and press it is, 16,570 B, 6,221 B and 5,513 B; the two scripts only a page that draws in a worker loads 10,235 B, 3,766 B and 3,291 B; `render-1x.wasm` (only with `density: 1`)
 1,254,869 B raw, 502,160 B gzip, 415,101 B brotli. The packed file (`npm pack`, which gzips) is about 1.9 MB.
 
 ## Limits
