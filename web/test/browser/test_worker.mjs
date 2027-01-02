@@ -133,22 +133,16 @@ const refused = await tab.evaluate(async () => {
 });
 check(refused.join() === "design,replaced,drawn,design", `a refused design, one that was replaced, and the next are told apart: ${refused}`);
 
-const passed = await tab.evaluate(async () => {
-    const screen = workerEngine.open({ canvas: canvasOf() }), said = [], counter = await design("designs/counter.lumi.json");
-    await screen.show({ document: counter, size: "240x160" });
-    for (const type of ["ready", "frame", "places"]) screen.on(type, () => said.push(type));
-    await wait(200);
-    const went = said.length, slow = { lumilang: 1, id: "slow", root: { type: "label", text: "slow" } };
-    screen.patch({ count: 5 });
-    await wait(40);
-    const from = said.length, shown = screen.show({ document: slow, size: "240x160" }), until = performance.now() + 150;
-    while (performance.now() < until);   // the worker's frames of the design before and its news lie waiting
-    await shown;
-    const first = said[from];
-    screen.close();
-    return [went > 0, first];
+const late = await tab.evaluate(async () => {
+    const { createWorkerEngine } = await import("/package/worker-engine.js");
+    const worker = { postMessage() {} }, screen = createWorkerEngine({ worker }).open({ canvas: {} }), heard = [], document = { lumilang: 1 };
+    for (const type of ["ready", "frame", "places", "action"]) screen.on(type, () => heard.push(type));
+    const say = (turn) => { for (const type of ["action", "ready", "frame", "places"]) worker.onmessage({ data: { id: 1, kind: "event", type, turn, detail: [] } }); return `${heard.splice(0)} ${screen.status}`; };
+    screen.show({ document });
+    screen.show({ document });
+    return [say(1), say(2)];
 });
-check(passed.join() === "true,ready", `after another design is shown nothing is heard of the one before: ${passed}`);
+check(late.join("|") === "action loading|action,ready,frame,places ready", `what comes late of an earlier design is not taken for the next one's: ${late.join("|")}`);
 
 const again = await tab.evaluate(async () => {
     const [[, { screen }]] = pairs, { canvas } = screen;
