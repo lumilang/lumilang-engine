@@ -308,7 +308,7 @@ def package_json(listed):
             "peerDependencies": {"react": ">=18"}, "peerDependenciesMeta": {"react": {"optional": True}}}
 
 
-JS_NAMES = ("README.md", "wasi.js", "contexts.js", "args.js", "engine.js", "element.js", "element-define.js", "index.js", "react.js",
+JS_NAMES = ("README.md", "wasi.js", "contexts.js", "args.js", "engine.js", "touch.js", "element.js", "element-define.js", "index.js", "react.js",
             "index.d.ts", "element.d.ts", "react.d.ts")
 JS = tuple((name, HERE / "js" / name) for name in JS_NAMES)
 CHIP = (("frame_list_painter.js", ROOT / "lumilang" / "frame_list" / "webgl" / "frame_list_painter.js"),

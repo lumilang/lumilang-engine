@@ -9,6 +9,7 @@
  * engine.js has the loop and the Screen interface. Importing this file on a server touches no browser object. @req WEB-141
  */
 import { createEngine } from "./engine.js";
+import { dragsAt, listen } from "./touch.js";
 
 const Base = globalThis.HTMLElement ?? class {};
 const PLACEHOLDER = { width: 320, height: 240 };   // a box with no size of its own and no width and height
@@ -19,8 +20,8 @@ export function pageEngine() { return page ??= createEngine(); }
 /** Replaces the page's engine, before the first screen (an engine made with options, or one of a test's). */
 export function setEngine(engine) { if (page && page !== engine) throw new Error("the page's engine is already in use"); page = engine; }
 
-const STYLE = `:host{display:block;position:relative;contain:layout paint;touch-action:none}
-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+const STYLE = `:host{display:block;position:relative;contain:layout paint;touch-action:pan-x pan-y pinch-zoom}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:inherit}
 slot[name=placeholder]{display:block;position:absolute;inset:0}
 :host([status=ready]) slot[name=placeholder],:host([status=error]) slot[name=placeholder],:host([status=unsupported]) slot[name=placeholder]{display:none}
 slot[name=fallback]{display:none;position:absolute;inset:0}
@@ -51,16 +52,11 @@ export class LumilangScreen extends Base {
         this.#canvas = Object.assign(document.createElement("canvas"), { part: "canvas" });
         root.append(slot("placeholder"), this.#canvas, slot("fallback"), slot("error"));
         this.#newReady();
-        const send = (phase) => (event) => {
-            if (!this.#screen || (phase === "move" && !event.buttons)) return;
-            if (phase === "down") this.#canvas.setPointerCapture?.(event.pointerId);
+        const place = ({ clientX, clientY }) => {
             const r = this.#canvas.getBoundingClientRect(), [w, h] = this.#panel();
-            this.#screen.touch((event.clientX - r.left) * w / (r.width || w), (event.clientY - r.top) * h / (r.height || h), phase);
+            return [(clientX - r.left) * w / (r.width || w), (clientY - r.top) * h / (r.height || h)];
         };
-        this.#canvas.addEventListener("pointerdown", send("down"));
-        this.#canvas.addEventListener("pointermove", send("move"));
-        this.#canvas.addEventListener("pointerup", send("up"));
-        this.#canvas.addEventListener("pointercancel", send("up"));
+        listen(this.#canvas, { place, touch: (x, y, phase) => this.#screen?.touch(x, y, phase), drags: (x, y) => this.#screen ? dragsAt(this.#screen.tree(), x, y) : "" });
     }
 
     // ---- inputs: each is an attribute and a property ----

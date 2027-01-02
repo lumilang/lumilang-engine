@@ -365,6 +365,21 @@ export class Screen {
         return true;
     }
 
+    /** The nodes of the last frame as the renderer lists them (lumilang/TREEDUMP.md), their x, y, w and h in panel pixels; empty before the first picture. */
+    tree() {
+        const host = this.#host;
+        if (!host || !this.drawn || (!host.contexts && host.live !== this)) return [];
+        try {
+            host.contexts?.select(this.ctx);
+            const nodes = tagged(host.instance.call("lumilang_tree").stdout, "W");
+            if (this.density !== 1) for (const node of nodes) for (const side of ["x", "y", "w", "h"]) node[side] /= this.density;
+            return nodes;
+        } catch (error) {
+            this.#ended(host, error);
+            return [];
+        }
+    }
+
     /** Out of sight a screen draws nothing and keeps its place; back in sight it is drawn whole once. */
     visible(on) {
         if (on === this.visibleNow) return;

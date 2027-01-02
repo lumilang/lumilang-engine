@@ -58,6 +58,9 @@ export interface OpenOptions {
     paint?: (image: Pixels, areas: number[][]) => void;
 }
 
+/** A laid-out node; the other keys are in the engine's lumilang/TREEDUMP.md. */
+export interface TreeNode { name?: string; type: string; depth: number; x: number; y: number; w: number; h: number; hidden?: boolean; text?: string; [key: string]: unknown }
+
 export class Screen {
     readonly status: ScreenStatus | "closed";
     /** A picture has reached the canvas: a refused design then leaves it. */
@@ -69,6 +72,8 @@ export class Screen {
     patch(values: Values, options?: { replace?: boolean }): void;
     /** A pointer sample in panel pixels. False when it was dropped: nothing is drawn to press yet. */
     touch(x: number, y: number, phase?: Phase): boolean;
+    /** The nodes of the last frame as the renderer lists them, in panel pixels; empty before the first picture. */
+    tree(): TreeNode[];
     /** Out of sight a screen draws nothing and keeps its place. */
     visible(on: boolean): void;
     on<K extends keyof ScreenEvents>(type: K, listener: (detail: ScreenEvents[K]) => void): () => void;
