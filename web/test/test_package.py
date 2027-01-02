@@ -107,7 +107,7 @@ def main():
         for path in (target.values() if isinstance(target, dict) else [target]):
             assert path.lstrip("./") in files, f"exports names {path}, which the package lacks"
     assert re.search(r'export const version = "%s";' % re.escape(source["version"]), files["engine.js"].decode()), "engine.js says another version than web/VERSION"
-    assert package["sideEffects"] == ["./element-define.js"] and "define" not in files["index.js"].decode().replace("defineLumilangScreen", ""), "only element-define.js has an effect"
+    assert package["sideEffects"] == ["./element-define.js", "./worker.js"] and "define" not in files["index.js"].decode().replace("defineLumilangScreen", ""), "only element-define.js and the worker's own file have an effect"
 
     with tempfile.TemporaryDirectory() as scratch:
         scratch = Path(scratch)
