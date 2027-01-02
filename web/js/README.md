@@ -82,7 +82,7 @@ Every input is an attribute and a property; every output is an event.
 | `status` (read only, reflected) | `empty` | `empty`, `loading`, `ready`, `error`, `unsupported`, for CSS: `lumilang-screen[status=loading]` |
 
 Properties and methods besides: `ready` (a promise: `{ms}` at the first picture), `screen` (the `Screen` below), `error`, `patch(values)`,
-`touch(x, y, "down" | "move" | "up")` (pointer events are wired already), `refresh()`. Slots: `placeholder` (shown until the first picture),
+`touch(x, y, "down" | "move" | "up")` (pointer events are wired already: a finger that goes the way of a slider, a drag or a list under it moves that, any other scrolls the page), `refresh()`. Slots: `placeholder` (shown until the first picture),
 `fallback` (shown when `status` is `unsupported`), `error` (shown when `status` is `error`: what a visitor sees when a design is refused or not fetched; with none, the element stays empty). The canvas is `part="canvas"`.
 
 | Event (bubbles, composed) | `detail` |
