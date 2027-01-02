@@ -73,6 +73,19 @@ await tab.evaluate(() => scrollTo(0, 0));
 const cursor = async (y) => { await tab.mouse.move(160, 200 + y); return tab.evaluate(() => document.querySelector("lumilang-screen").shadowRoot.querySelector("canvas").style.cursor); };
 const cursors = [await cursor(40), await cursor(85), await cursor(190)];
 check(cursors.join() === "pointer,default,pointer" || cursors.join() === "pointer,default,ew-resize", `the mouse pointer over a key, bare ground and a sideways part: ${cursors.join(", ")}`);
+// A framework takes the element out of the page under a finger, the finger lifts, and the element comes back: the next tap counts.
+await tab.evaluate(() => { scrollTo(0, 0); const el = document.querySelector("lumilang-screen"), parent = el.parentNode; window.out = () => el.remove(); window.back = () => parent.append(el); });
+await tab.waitForTimeout(100);
+await send("touchStart", 160, 240);
+await tab.waitForTimeout(150);
+await tab.evaluate(() => out());
+await tab.waitForTimeout(50);
+await send("touchEnd");
+await tab.evaluate(() => back());
+await tab.waitForFunction(() => document.querySelector("lumilang-screen").status === "ready");
+await tab.waitForTimeout(600);
+result = await stroke(160, 40, 0, 0, 0);
+check(result.heard.join() === "key.tap", `a tap counts after the element left the page under a finger ${told(result)}`);
 
 // A design with two pages: a sideways drag turns them, by finger and by mouse.
 await tab.evaluate((design) => { const el = document.querySelector("lumilang-screen"); el.state = { page: 0, level: 20 }; el.document = design; return el.ready; }, PAGES);

@@ -28,7 +28,9 @@ export function listen(target, { screen, place, size, turns = () => true }) {
         if (far >= TURN_SHARE || (far >= FLICK_LEAST && quick >= FLICK_SHARE)) screen()?.swipe(across < 0 ? "left" : "right");
     };
     target.addEventListener("pointerdown", (event) => {
-        if (press || event.button) return;
+        if (event.button) return;
+        if (event.isPrimary) drop();   // a press whose lift never came: the canvas was out of the page by then
+        if (press) return;
         target.setPointerCapture?.(event.pointerId);
         const from = place(event), finger = event.pointerType === "touch";
         press = { id: event.pointerId, from, told: false, drag: null, timer: 0, begun: [event.clientX, event.clientY], whose: "wait", at: event.timeStamp };
